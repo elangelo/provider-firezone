@@ -1,0 +1,31 @@
+apiVersion: network.firezone.m.crossplane.io/v1alpha1
+kind: PoolMember
+metadata:
+  annotations:
+    meta.upbound.io/example-id: network/v1alpha1/poolmember
+  labels:
+    testing.upbound.io/example-name: jane_laptop
+  name: jane-laptop
+  namespace: crossplane-system
+spec:
+  forProvider:
+    deviceId: ${data.firezone_client.jane_laptop.id}
+    resourceIdSelector:
+      matchLabels:
+        testing.upbound.io/example-name: field_laptops
+
+---
+
+apiVersion: network.firezone.m.crossplane.io/v1alpha1
+kind: Resource
+metadata:
+  annotations:
+    meta.upbound.io/example-id: network/v1alpha1/poolmember
+  labels:
+    testing.upbound.io/example-name: field_laptops
+  name: field-laptops
+  namespace: crossplane-system
+spec:
+  forProvider:
+    name: field-laptops
+    type: device_pool

@@ -1,21 +1,44 @@
 package config
 
 import (
+	"strings"
+
 	"github.com/crossplane/upjet/v2/pkg/config"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 )
 
 // ExternalNameConfigs contains all external name configurations for this
 // provider.
 var ExternalNameConfigs = map[string]config.ExternalName{
-	// Import requires using a randomly generated ID from provider: nl-2e21sda
-	"null_resource": idWithStub(),
+	"firezone_site":             firezoneID(),
+	"firezone_gateway":          firezoneID(),
+	"firezone_resource":         firezoneID(),
+	"firezone_policy":           firezoneID(),
+	"firezone_group":            firezoneID(),
+	"firezone_group_membership": firezoneID(),
+	"firezone_actor":            firezoneID(),
+	"firezone_pool_member":      firezoneID(),
 }
 
-func idWithStub() config.ExternalName {
+// firezoneID names a resource by the ID the Firezone API assigns. Before the
+// resource exists, the Terraform provider answers a read with an "ID must not be
+// empty" error rather than an empty state, so that error means not found.
+func firezoneID() config.ExternalName {
 	e := config.IdentifierFromProvider
-	e.GetExternalNameFn = func(tfstate map[string]any) (string, error) {
-		en, _ := config.IDAsExternalName(tfstate)
-		return en, nil
+	// Upjet asks this on every read, also a successful one, so it must only
+	// answer true when that error is actually there.
+	e.IsNotFoundDiagnosticFn = func(diags []*tfprotov6.Diagnostic) bool {
+		found := false
+		for _, d := range diags {
+			if d.Severity != tfprotov6.DiagnosticSeverityError {
+				continue
+			}
+			if !strings.HasSuffix(d.Detail, "ID must not be empty") {
+				return false
+			}
+			found = true
+		}
+		return found
 	}
 	return e
 }

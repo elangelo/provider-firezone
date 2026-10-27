@@ -1,0 +1,35 @@
+apiVersion: identity.firezone.m.crossplane.io/v1alpha1
+kind: GroupMembership
+metadata:
+  annotations:
+    meta.upbound.io/example-id: identity/v1alpha1/groupmembership
+  labels:
+    testing.upbound.io/example-name: contractor_access
+  name: contractor-access
+  namespace: crossplane-system
+spec:
+  forProvider:
+    actorIdSelector:
+      matchLabels:
+        testing.upbound.io/example-name: contractor
+    groupIdSelector:
+      matchLabels:
+        testing.upbound.io/example-name: contractors
+
+---
+
+apiVersion: identity.firezone.m.crossplane.io/v1alpha1
+kind: Actor
+metadata:
+  annotations:
+    meta.upbound.io/example-id: identity/v1alpha1/groupmembership
+  labels:
+    testing.upbound.io/example-name: contractor_pool
+  name: contractor-pool
+  namespace: crossplane-system
+spec:
+  forProvider:
+    email: ${each.value}@example.com
+    for_each: ${toset(["alice", "bob", "carol"])}
+    name: ${each.value}
+    type: account_user

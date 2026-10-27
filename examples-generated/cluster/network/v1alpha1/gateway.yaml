@@ -1,0 +1,17 @@
+apiVersion: network.firezone.crossplane.io/v1alpha1
+kind: Gateway
+metadata:
+  annotations:
+    meta.upbound.io/example-id: network/v1alpha1/gateway
+  labels:
+    testing.upbound.io/example-name: gw
+  name: gw
+spec:
+  forProvider:
+    for_each:
+      us-east-1: gw-us-east-1
+      us-east-2: gw-us-east-2
+    name: ${each.value}
+    siteIdSelector:
+      matchLabels:
+        testing.upbound.io/example-name: main

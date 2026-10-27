@@ -1,0 +1,12 @@
+apiVersion: identity.firezone.crossplane.io/v1alpha1
+kind: Actor
+metadata:
+  annotations:
+    meta.upbound.io/example-id: identity/v1alpha1/actor
+  labels:
+    testing.upbound.io/example-name: ci_deployer
+  name: ci-deployer
+spec:
+  forProvider:
+    name: ci-deployer
+    type: service_account

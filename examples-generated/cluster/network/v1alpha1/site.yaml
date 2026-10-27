@@ -1,0 +1,11 @@
+apiVersion: network.firezone.crossplane.io/v1alpha1
+kind: Site
+metadata:
+  annotations:
+    meta.upbound.io/example-id: network/v1alpha1/site
+  labels:
+    testing.upbound.io/example-name: main
+  name: main
+spec:
+  forProvider:
+    name: primary-dc

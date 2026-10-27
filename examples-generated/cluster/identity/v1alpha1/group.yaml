@@ -1,0 +1,11 @@
+apiVersion: identity.firezone.crossplane.io/v1alpha1
+kind: Group
+metadata:
+  annotations:
+    meta.upbound.io/example-id: identity/v1alpha1/group
+  labels:
+    testing.upbound.io/example-name: contractors
+  name: contractors
+spec:
+  forProvider:
+    name: Contractors

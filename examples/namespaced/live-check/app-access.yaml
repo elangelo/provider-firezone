@@ -1,0 +1,47 @@
+# Lifecycle check against a throwaway Firezone account: a site, a group, a DNS
+# resource on the site and a policy that gives the group access to it, linked by
+# Kubernetes references instead of Firezone IDs.
+apiVersion: network.firezone.m.crossplane.io/v1alpha1
+kind: Site
+metadata:
+  name: main
+  namespace: fz-test
+spec:
+  forProvider:
+    name: crossplane-main
+---
+apiVersion: identity.firezone.m.crossplane.io/v1alpha1
+kind: Group
+metadata:
+  name: testers
+  namespace: fz-test
+spec:
+  forProvider:
+    name: crossplane-testers
+---
+apiVersion: network.firezone.m.crossplane.io/v1alpha1
+kind: Resource
+metadata:
+  name: app
+  namespace: fz-test
+spec:
+  forProvider:
+    name: app.example.com
+    type: dns
+    address: app.example.com
+    addressDescription: Internal app
+    siteIdRef:
+      name: main
+---
+apiVersion: access.firezone.m.crossplane.io/v1alpha1
+kind: Policy
+metadata:
+  name: testers-app
+  namespace: fz-test
+spec:
+  forProvider:
+    description: Testers reach the internal app
+    groupIdRef:
+      name: testers
+    resourceIdRef:
+      name: app

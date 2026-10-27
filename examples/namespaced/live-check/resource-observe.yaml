@@ -1,0 +1,13 @@
+# Read-only import of an existing Firezone resource: nothing in Firezone is
+# changed. Set the external name to the resource's ID (the last part of its URL
+# in the Firezone admin portal).
+apiVersion: network.firezone.m.crossplane.io/v1alpha1
+kind: Resource
+metadata:
+  name: existing
+  namespace: fz-test
+  annotations:
+    crossplane.io/external-name: REPLACE_WITH_RESOURCE_ID
+spec:
+  managementPolicies: ["Observe"]
+  forProvider: {}

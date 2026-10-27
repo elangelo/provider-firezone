@@ -1,0 +1,6 @@
+/terraform-provider-firezone
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+/dist/

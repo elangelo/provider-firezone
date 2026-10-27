@@ -1,40 +1,1166 @@
-name: hashicorp/null
+name: firezone/firezone
 resources:
-    null_resource:
+    firezone_actor:
         subCategory: ""
-        description: The null_resource resource implements the standard resource lifecycle but takes no further action. On Terraform 1.4 and later, use the terraform_data resource type https://developer.hashicorp.com/terraform/language/resources/terraform-data instead. Terraform 1.9 and later support the moved configuration block from null_resource to terraform_data. The triggers argument allows specifying an arbitrary set of values that, when changed, will cause the resource to be replaced.
-        name: null_resource
-        title: null_resource Resource - terraform-provider-null
+        description: An Actor - a user, admin, or service account.
+        name: firezone_actor
+        title: firezone_actor Resource - terraform-provider-firezone
         examples:
-            - name: cluster
+            - name: ci_deployer
               manifest: |-
                 {
-                  "connection": [
-                    {
-                      "host": "${element(aws_instance.cluster[*].public_ip, 0)}"
-                    }
-                  ],
-                  "provisioner": {
-                    "remote-exec": [
-                      {
-                        "inline": [
-                          "bootstrap-cluster.sh ${join(\" \",\n      aws_instance.cluster[*].private_ip)}"
-                        ]
-                      }
-                    ]
-                  },
-                  "triggers": {
-                    "cluster_instance_ids": "${join(\",\", aws_instance.cluster[*].id)}"
-                  }
+                  "name": "ci-deployer",
+                  "type": "service_account"
                 }
+        argumentDocs:
+            allow_email_otp_sign_in: (Boolean) Whether this Actor may sign in via a one-time passcode emailed to them.
+            email: (String) Email address. Required for account_user and account_admin_user; must be omitted for service_account.
+            enabled: (Boolean) Whether the Actor is enabled. Disabling revokes all of its active Client tokens and portal sessions immediately.
+            id: (String) Actor ID.
+            name: (String) Actor name.
+            type: (String) One of account_user, account_admin_user, service_account. api_client also exists but cannot be managed via this API.
+        importStatements: []
+    firezone_gateway:
+        subCategory: ""
+        description: Provisions a Gateway and mints its single-owner token in one call.
+        name: firezone_gateway
+        title: firezone_gateway Resource - terraform-provider-firezone
+        examples:
+            - name: gw
+              manifest: |-
+                {
+                  "for_each": {
+                    "us-east-1": "gw-us-east-1",
+                    "us-east-2": "gw-us-east-2"
+                  },
+                  "name": "${each.value}",
+                  "site_id": "${firezone_site.main.id}"
+                }
+              references:
+                name: each.value
+                site_id: firezone_site.main.id
               dependencies:
-                aws_instance.cluster: |-
+                aws_secretsmanager_secret_version.gateway_token: |-
                     {
-                      "ami": "ami-0dcc1e21636832c5d",
-                      "count": 3,
-                      "instance_type": "m5.large"
+                      "for_each": "${firezone_gateway.gw}",
+                      "secret_id": "${aws_secretsmanager_secret.gateway_token[each.key].id}",
+                      "secret_string": "${each.value.token}"
+                    }
+                time_rotating.gateway_token: |-
+                    {
+                      "rotation_days": 90
+                    }
+            - name: rotating
+              manifest: |-
+                {
+                  "name": "gw-us-west-1",
+                  "site_id": "${firezone_site.main.id}",
+                  "token_rotation_trigger": "${time_rotating.gateway_token.id}"
+                }
+              references:
+                site_id: firezone_site.main.id
+                token_rotation_trigger: time_rotating.gateway_token.id
+              dependencies:
+                aws_secretsmanager_secret_version.gateway_token: |-
+                    {
+                      "for_each": "${firezone_gateway.gw}",
+                      "secret_id": "${aws_secretsmanager_secret.gateway_token[each.key].id}",
+                      "secret_string": "${each.value.token}"
+                    }
+                time_rotating.gateway_token: |-
+                    {
+                      "rotation_days": 90
                     }
         argumentDocs:
-            id: (String) This is set to a random value at create time.
-            triggers: (Map of String) A map of arbitrary strings that, when changed, will force the null resource to be replaced, re-running any associated provisioners.
+            id: (String) Gateway ID.
+            name: (String) Gateway name, 1-255 characters. Randomly generated when omitted - omit the attribute entirely for that, rather than setting it to an empty string.
+            site_id: (String) ID of the Site this Gateway belongs to. Immutable - a Gateway cannot move Sites.
+            token: (String, Sensitive) Gateway token secret. Returned when this resource is created, and again each time token_rotation_trigger changes. The API never re-exposes it otherwise, so terraform import cannot populate it and a rotation performed outside Terraform leaves this value stale.
+            token_rotation_trigger: (String) Rotates the Gateway's token whenever this value changes, replacing token with the new secret. The value itself is arbitrary and is never sent to the API - pair it with time_rotating..id for scheduled rotation, or set it to any string you bump by hand.
+        importStatements: []
+    firezone_group:
+        subCategory: ""
+        description: A Group - a set of Actors that Policies grant access via. Only unsynced (Terraform-managed) Groups can be created here; Groups synced from an identity provider must be looked up via the firezone_group data source instead.
+        name: firezone_group
+        title: firezone_group Resource - terraform-provider-firezone
+        examples:
+            - name: contractors
+              manifest: |-
+                {
+                  "name": "Contractors"
+                }
+        argumentDocs:
+            id: (String) Group ID.
+            name: (String) Group name.
+        importStatements: []
+    firezone_group_membership:
+        subCategory: ""
+        description: Grants a single Actor membership in a Group. Multiple firezone_group_membership resources for the same Group compose additively - unlike replacing the Group's entire membership list, adding or removing one doesn't disturb any other. To put many Actors in one Group, for_each over their IDs to generate one firezone_group_membership per Actor rather than writing a block per Actor by hand - see the example below.
+        name: firezone_group_membership
+        title: firezone_group_membership Resource - terraform-provider-firezone
+        examples:
+            - name: contractor_access
+              manifest: |-
+                {
+                  "actor_id": "${firezone_actor.contractor.id}",
+                  "group_id": "${firezone_group.contractors.id}"
+                }
+              references:
+                actor_id: firezone_actor.contractor.id
+                group_id: firezone_group.contractors.id
+              dependencies:
+                firezone_actor.contractor_pool: |-
+                    {
+                      "email": "${each.value}@example.com",
+                      "for_each": "${toset([\"alice\", \"bob\", \"carol\"])}",
+                      "name": "${each.value}",
+                      "type": "account_user"
+                    }
+            - name: contractor_pool_access
+              manifest: |-
+                {
+                  "actor_id": "${each.value.id}",
+                  "for_each": "${firezone_actor.contractor_pool}",
+                  "group_id": "${firezone_group.contractors.id}"
+                }
+              references:
+                actor_id: each.value.id
+                for_each: firezone_actor.contractor_pool
+                group_id: firezone_group.contractors.id
+              dependencies:
+                firezone_actor.contractor_pool: |-
+                    {
+                      "email": "${each.value}@example.com",
+                      "for_each": "${toset([\"alice\", \"bob\", \"carol\"])}",
+                      "name": "${each.value}",
+                      "type": "account_user"
+                    }
+        argumentDocs:
+            actor_id: (String) ID of the Actor to add to the Group.
+            group_id: (String) ID of the Group.
+            id: (String) Composite ID in the form "{group_id}/{actor_id}" - the API has no dedicated membership ID.
+        importStatements: []
+    firezone_policy:
+        subCategory: ""
+        description: 'A Policy - grants a Group access to a Resource, optionally restricted by conditions. At most one Policy may exist per (group_id, resource_id) pair. To grant a Group access to several Resources, write one Policy per Resource; to grant several Groups access to one Resource, write one Policy per Group. Two Policies on the same pair do not combine: the API rejects the second one. Conditions restricting the same grant belong on a single Policy, where they apply together.'
+        name: firezone_policy
+        title: firezone_policy Resource - terraform-provider-firezone
+        examples:
+            - name: engineering_app_access
+              manifest: |-
+                {
+                  "condition": [
+                    {
+                      "operator": "is_in",
+                      "property": "remote_ip_location_region",
+                      "values": [
+                        "US",
+                        "CA"
+                      ]
+                    }
+                  ],
+                  "description": "Engineering access to internal app",
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "resource_id": "${firezone_resource.internal_app.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.internal_app.id
+            - name: attested_only
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "require_attestation": true,
+                  "resource_id": "${firezone_resource.attested_app.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.attested_app.id
+            - name: posture_single_check
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "intune.enrolled",
+                          "operator": "is",
+                          "value": "true"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_single_check.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_single_check.id
+            - name: posture_all_must_pass
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "intune.enrolled",
+                          "operator": "is",
+                          "value": "true"
+                        },
+                        {
+                          "field": "intune.compliance_state",
+                          "operator": "is",
+                          "value": "compliant"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_all_must_pass.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_all_must_pass.id
+            - name: posture_any_may_pass
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "intune.enrolled",
+                          "operator": "is",
+                          "value": "true"
+                        },
+                        {
+                          "field": "iru.filevault_enabled",
+                          "operator": "is",
+                          "value": "true"
+                        }
+                      ],
+                      "operator": "or"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_any_may_pass.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_any_may_pass.id
+            - name: posture_nested
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "intune.enrolled",
+                          "operator": "is",
+                          "value": "true"
+                        }
+                      ],
+                      "group": [
+                        {
+                          "check": [
+                            {
+                              "field": "intune.compliance_state",
+                              "operator": "is",
+                              "value": "compliant"
+                            },
+                            {
+                              "field": "intune.compliance_state",
+                              "operator": "is",
+                              "value": "inGracePeriod"
+                            }
+                          ],
+                          "operator": "or"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_nested.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_nested.id
+            - name: posture_none_of
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "sentinelone.is_active",
+                          "operator": "is",
+                          "value": "true"
+                        }
+                      ],
+                      "group": [
+                        {
+                          "check": [
+                            {
+                              "field": "sentinelone.infected",
+                              "operator": "is",
+                              "value": "true"
+                            },
+                            {
+                              "field": "sentinelone.active_threats",
+                              "operator": "gt",
+                              "value": "0"
+                            }
+                          ],
+                          "negate": true,
+                          "operator": "or"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_none_of.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_none_of.id
+            - name: posture_not_all_of
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "firezone.last_seen_version",
+                          "operator": "gte",
+                          "value": "1.5.0"
+                        }
+                      ],
+                      "group": [
+                        {
+                          "check": [
+                            {
+                              "field": "sentinelone.is_up_to_date",
+                              "operator": "is",
+                              "value": "false"
+                            },
+                            {
+                              "field": "sentinelone.is_decommissioned",
+                              "operator": "is",
+                              "value": "true"
+                            }
+                          ],
+                          "negate": true,
+                          "operator": "and"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_not_all_of.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_not_all_of.id
+            - name: posture_string_operators
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "firezone.hostname",
+                          "operator": "starts_with",
+                          "value": "corp-"
+                        },
+                        {
+                          "field": "firezone.name",
+                          "operator": "does_not_contain",
+                          "value": "personal"
+                        },
+                        {
+                          "field": "firezone.device_serial",
+                          "operator": "matches",
+                          "value": "^C02[A-Z0-9]{8}$"
+                        },
+                        {
+                          "field": "iru.platform",
+                          "operator": "is_not",
+                          "value": "tvOS"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_string_operators.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_string_operators.id
+            - name: posture_string_lists
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "intune.compliance_state",
+                          "operator": "is_in",
+                          "values": [
+                            "compliant",
+                            "inGracePeriod"
+                          ]
+                        },
+                        {
+                          "field": "defender.health_status",
+                          "operator": "is_not_in",
+                          "values": [
+                            "Inactive",
+                            "ImpairedCommunication",
+                            "NoSensorData"
+                          ]
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_string_lists.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_string_lists.id
+            - name: posture_versions
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "intune.os_version",
+                          "operator": "gte",
+                          "value": "14.4"
+                        },
+                        {
+                          "field": "santa.santa_version",
+                          "operator": "gte",
+                          "value": "2024.6"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_versions.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_versions.id
+            - name: posture_latest_client
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "firezone.last_seen_version",
+                          "operator": "gte",
+                          "value": "@latest"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_latest_client.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_latest_client.id
+            - name: posture_numbers
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "sentinelone.active_threats",
+                          "operator": "eq",
+                          "value": "0"
+                        },
+                        {
+                          "field": "santa.sip_status",
+                          "operator": "gt",
+                          "value": "0"
+                        },
+                        {
+                          "field": "iru.device_capacity_gb",
+                          "operator": "gte",
+                          "value": "0.5"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_numbers.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_numbers.id
+            - name: posture_timestamps
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "intune.last_sync_at",
+                          "operator": "within_last",
+                          "value": "PT24H"
+                        },
+                        {
+                          "field": "defender.last_seen_at",
+                          "operator": "within_last",
+                          "value": "P30D"
+                        },
+                        {
+                          "field": "intune.enrolled_at",
+                          "operator": "before",
+                          "value": "2025-01-01T00:00:00Z"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_timestamps.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_timestamps.id
+            - name: posture_ip_ranges
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "defender.last_ip_address",
+                          "operator": "is_in_cidr",
+                          "values": [
+                            "10.0.0.0/8",
+                            "fd00::/8"
+                          ]
+                        },
+                        {
+                          "field": "firezone.ipv4",
+                          "operator": "is_not_in_cidr",
+                          "values": [
+                            "10.99.0.0/16"
+                          ]
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_ip_ranges.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_ip_ranges.id
+            - name: posture_device_lists
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "iru.tags",
+                          "operator": "contains",
+                          "value": "managed"
+                        },
+                        {
+                          "field": "iru.tags",
+                          "operator": "does_not_contain",
+                          "value": "quarantined"
+                        },
+                        {
+                          "field": "defender.machine_tags",
+                          "operator": "contains_any_of",
+                          "values": [
+                            "corp",
+                            "contractor"
+                          ]
+                        },
+                        {
+                          "field": "santa.primary_user_groups",
+                          "operator": "contains_all_of",
+                          "values": [
+                            "engineering",
+                            "staff"
+                          ]
+                        },
+                        {
+                          "field": "sentinelone.active_protection",
+                          "operator": "is_not_empty"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_device_lists.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_device_lists.id
+            - name: posture_exists
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "iru.serial_number",
+                          "operator": "exists"
+                        },
+                        {
+                          "field": "santa.temporary_admin_mode_user",
+                          "operator": "does_not_exist"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_exists.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_exists.id
+            - name: posture_rows
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "intune.compliance_state",
+                          "operator": "is",
+                          "rows": "all",
+                          "value": "compliant"
+                        },
+                        {
+                          "field": "defender.os_up_to_date",
+                          "operator": "is",
+                          "rows": "any",
+                          "value": "true"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_rows.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_rows.id
+            - name: posture_firezone_device
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "firezone.last_seen_version",
+                          "operator": "gte",
+                          "value": "1.5.0"
+                        },
+                        {
+                          "field": "firezone.last_attested_at",
+                          "operator": "within_last",
+                          "value": "PT12H"
+                        },
+                        {
+                          "field": "firezone.last_seen_remote_ip_location_city",
+                          "operator": "is_in",
+                          "values": [
+                            "San Francisco",
+                            "London",
+                            "Berlin"
+                          ]
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_firezone_device.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_firezone_device.id
+            - name: posture_macos_hardening
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "iru.filevault_enabled",
+                          "operator": "is",
+                          "value": "true"
+                        },
+                        {
+                          "field": "iru.firewall_enabled",
+                          "operator": "is",
+                          "value": "true"
+                        }
+                      ],
+                      "group": [
+                        {
+                          "check": [
+                            {
+                              "field": "iru.os_up_to_date",
+                              "operator": "is",
+                              "value": "true"
+                            },
+                            {
+                              "field": "santa.os_up_to_date",
+                              "operator": "is",
+                              "value": "true"
+                            }
+                          ],
+                          "operator": "or"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_macos_hardening.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_macos_hardening.id
+            - name: posture_deeply_nested
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "firezone.last_seen_version",
+                          "operator": "gte",
+                          "value": "@latest"
+                        }
+                      ],
+                      "group": [
+                        {
+                          "check": [
+                            {
+                              "field": "intune.enrolled",
+                              "operator": "is",
+                              "value": "true"
+                            }
+                          ],
+                          "group": [
+                            {
+                              "check": [
+                                {
+                                  "field": "sophos.tamper_protection_enabled",
+                                  "operator": "is",
+                                  "value": "true"
+                                }
+                              ],
+                              "group": [
+                                {
+                                  "check": [
+                                    {
+                                      "field": "sophos.health_overall",
+                                      "operator": "is",
+                                      "value": "bad"
+                                    }
+                                  ],
+                                  "negate": true,
+                                  "operator": "or"
+                                }
+                              ],
+                              "operator": "and"
+                            }
+                          ],
+                          "operator": "or"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_deeply_nested.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_deeply_nested.id
+            - name: posture_per_platform
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "group": [
+                        {
+                          "check": [
+                            {
+                              "field": "intune.enrolled",
+                              "operator": "is",
+                              "value": "true"
+                            },
+                            {
+                              "field": "intune.os_version",
+                              "operator": "gte",
+                              "value": "10.0.22621"
+                            }
+                          ],
+                          "operator": "and"
+                        },
+                        {
+                          "check": [
+                            {
+                              "field": "iru.filevault_enabled",
+                              "operator": "is",
+                              "value": "true"
+                            },
+                            {
+                              "field": "iru.os_version",
+                              "operator": "gte",
+                              "value": "14.4"
+                            }
+                          ],
+                          "operator": "and"
+                        },
+                        {
+                          "check": [
+                            {
+                              "field": "defender.health_status",
+                              "operator": "is",
+                              "value": "Active"
+                            },
+                            {
+                              "field": "defender.os_platform",
+                              "operator": "is",
+                              "value": "Linux"
+                            }
+                          ],
+                          "operator": "and"
+                        }
+                      ],
+                      "operator": "or"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_per_platform.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_per_platform.id
+            - name: posture_with_conditions
+              manifest: |-
+                {
+                  "condition": [
+                    {
+                      "operator": "is_in",
+                      "property": "remote_ip_location_region",
+                      "values": [
+                        "US",
+                        "CA"
+                      ]
+                    },
+                    {
+                      "operator": "is_in_day_of_week_time_ranges",
+                      "property": "current_utc_datetime",
+                      "values": [
+                        "M/09:00-17:00/America/New_York",
+                        "T/09:00-17:00/America/New_York",
+                        "W/09:00-17:00/America/New_York",
+                        "R/09:00-17:00/America/New_York",
+                        "F/09:00-17:00/America/New_York"
+                      ]
+                    }
+                  ],
+                  "description": "Engineering access from compliant devices during business hours",
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "intune.compliance_state",
+                          "operator": "is",
+                          "value": "compliant"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_with_conditions.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_with_conditions.id
+            - name: posture_from_variables
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "intune.os_version",
+                          "operator": "gte",
+                          "value": "${var.minimum_os_version}"
+                        },
+                        {
+                          "field": "intune.compliance_state",
+                          "operator": "is_in",
+                          "values": "${var.allowed_compliance_states}"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_from_variables.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                posture.check.value: var.minimum_os_version
+                posture.check.values: var.allowed_compliance_states
+                resource_id: firezone_resource.posture_from_variables.id
+            - name: posture_dynamic_checks
+              manifest: |-
+                {
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "intune.enrolled",
+                          "operator": "is",
+                          "value": "true"
+                        }
+                      ],
+                      "group": [
+                        {
+                          "dynamic": {
+                            "check": [
+                              {
+                                "content": [
+                                  {
+                                    "field": "intune.compliance_state",
+                                    "operator": "is",
+                                    "value": "${check.value}"
+                                  }
+                                ],
+                                "for_each": "${local.refused_states}"
+                              }
+                            ]
+                          },
+                          "negate": true,
+                          "operator": "or"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_dynamic_checks.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                posture.group.dynamic.content.value: check.value
+                posture.group.dynamic.for_each: local.refused_states
+                resource_id: firezone_resource.posture_dynamic_checks.id
+            - name: posture_staged
+              manifest: |-
+                {
+                  "enabled": false,
+                  "group_id": "${data.firezone_group.engineering.id}",
+                  "posture": [
+                    {
+                      "check": [
+                        {
+                          "field": "intune.compliance_state",
+                          "operator": "is",
+                          "value": "compliant"
+                        }
+                      ],
+                      "operator": "and"
+                    }
+                  ],
+                  "resource_id": "${firezone_resource.posture_staged.id}"
+                }
+              references:
+                group_id: data.firezone_group.engineering.id
+                resource_id: firezone_resource.posture_staged.id
+        argumentDocs:
+            check: (Block List) Compares one device attribute against a value. (see below for nested schema)
+            condition: (Block List) Restricts when this Policy grants access. See the Firezone API's policy documentation for which operators are valid for each property and how values is interpreted. (see below for nested schema)
+            description: (String) Human-readable description of why this access is granted.
+            enabled: (Boolean) Whether this Policy grants access. Set false to stop it granting access without deleting it. Defaults to true, so a Policy disabled outside Terraform is re-enabled on the next apply unless this is set to false.
+            field: (String) The attribute to test, as ".", for example "intune.compliance_state" or "firezone.last_seen_version". The provider is one of firezone (the connecting device itself), intune, iru, defender, santa, sentinelone or sophos. See the Firezone documentation for each provider's attributes.
+            flow_log_uploads_enabled: (Boolean) Whether flow logs are uploaded for connections authorized by this Policy.
+            group: (Block List) A nested group of checks, combined with the enclosing group's operator like any other check. (see below for nested schema)
+            group_id: (String) ID of the Group being granted access.
+            id: (String) Policy ID.
+            negate: '(Boolean) Invert the group: it holds when the and/or would not. Counts for two levels of the API''s nesting limit.'
+            operator: (String) One of is_in, is_not_in, is_in_cidr, is_not_in_cidr, is_in_day_of_week_time_ranges, is. Which are valid depends on property.
+            posture: '(Block List) Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. The block is the root group of an and/or expression; nest group blocks for deeper logic. Needs the account''s device_posture entitlement. Changing it revokes the Policy''s active authorizations, so affected connections reauthorize.'
+            property: (String) One of remote_ip_location_region, remote_ip, auth_provider_id, current_utc_datetime, client_verified. client_verified matches a device an admin has marked verified. To require a certificate, set require_attestation instead of a condition.
+            require_attestation: (Boolean) Whether this Policy grants access only to a Client that presented a valid X.509 certificate from one of the account's trust anchors on its current connection. Posture checks then match only identifiers proved by that certificate. Setting true fails if the account has no trust anchor. Replaces the device_attested condition.
+            resource_id: (String) ID of the Resource being granted.
+            rows: '(String) How the check treats a device that matches more than one record of an integration provider: "any" holds when any matching record passes, "all" only when every one does. Defaults to "any". Not valid for firezone attributes, which always describe exactly one device.'
+            value: '(String) The value to compare against, written as a string whatever the attribute''s type: "true" or "false" for a boolean, a number such as "40" or "0.5" for an integer or float (written in its shortest form, so "0.5" and not "0.50"), a version such as "14.4.1" for a version. For a timestamp, an ISO 8601 datetime with before and after, or an ISO 8601 duration such as "PT24H" with within_last and not_within_last. For matches and does_not_match, a regular expression. For firezone.last_seen_version, "@latest" means the newest Client release for the device''s platform. Not allowed for the list operators or the operators that take no value.'
+            values: (List of String) Values to compare against, interpreted per property. For current_utc_datetime, each value is a "DAY/TIME_RANGES/TIMEZONE" string where DAY is one of M T W R F S U, TIME_RANGES is a comma-separated list of HH:MM-HH:MM ranges, and TIMEZONE is an IANA timezone name - e.g. "M/09:00-17:00/America/New_York". One value per day. For client_verified, a single value of "true" or "false".
+        importStatements: []
+    firezone_pool_member:
+        subCategory: ""
+        description: Adds a single Client to a device_pool Resource with listed-device criteria. Omit device_membership_criteria on the parent firezone_resource when using this resource. Dynamic pools do not support explicit members. Multiple firezone_pool_member resources for the same pool compose additively - unlike replacing the pool's entire membership, adding or removing one doesn't disturb any other. To put many Clients in one pool, for_each over their IDs to generate one firezone_pool_member per Client rather than writing a block per Client by hand.
+        name: firezone_pool_member
+        title: firezone_pool_member Resource - terraform-provider-firezone
+        examples:
+            - name: jane_laptop
+              manifest: |-
+                {
+                  "device_id": "${data.firezone_client.jane_laptop.id}",
+                  "resource_id": "${firezone_resource.field_laptops.id}"
+                }
+              references:
+                device_id: data.firezone_client.jane_laptop.id
+                resource_id: firezone_resource.field_laptops.id
+              dependencies:
+                firezone_resource.field_laptops: |-
+                    {
+                      "name": "field-laptops",
+                      "type": "device_pool"
+                    }
+            - name: field_laptops
+              manifest: |-
+                {
+                  "device_id": "${each.value.id}",
+                  "for_each": "${data.firezone_client.field_laptops}",
+                  "resource_id": "${firezone_resource.field_laptops.id}"
+                }
+              references:
+                device_id: each.value.id
+                for_each: data.firezone_client.field_laptops
+                resource_id: firezone_resource.field_laptops.id
+              dependencies:
+                firezone_resource.field_laptops: |-
+                    {
+                      "name": "field-laptops",
+                      "type": "device_pool"
+                    }
+        argumentDocs:
+            device_id: (String) ID of the Client to add to the pool. Must be a Client, not a Gateway. Clients register themselves on first connect, so Terraform can reference them but cannot create them.
+            id: (String) Composite ID in the form "{resource_id}/{device_id}" - the API has no dedicated pool membership ID.
+            resource_id: (String) ID of the device_pool Resource with listed-device criteria. Other Resource types and dynamic criteria are rejected by the API - only device pools have members.
+        importStatements: []
+    firezone_resource:
+        subCategory: ""
+        description: A Resource - a network object (CIDR, IP, DNS name, or device pool) that Policies grant access to.
+        name: firezone_resource
+        title: firezone_resource Resource - terraform-provider-firezone
+        examples:
+            - name: database
+              manifest: |-
+                {
+                  "address": "10.0.1.0/24",
+                  "address_description": "Production Postgres subnet",
+                  "filters": [
+                    {
+                      "ports": [
+                        "5432"
+                      ],
+                      "protocol": "tcp"
+                    }
+                  ],
+                  "name": "postgres-prod",
+                  "site_id": "${firezone_site.main.id}",
+                  "type": "cidr"
+                }
+              references:
+                site_id: firezone_site.main.id
+            - name: own_devices
+              manifest: |-
+                {
+                  "device_membership_criteria": {
+                    "mode": "own_devices"
+                  },
+                  "name": "My Devices",
+                  "type": "device_pool"
+                }
+            - name: all_devices
+              manifest: |-
+                {
+                  "device_membership_criteria": {
+                    "mode": "all_devices"
+                  },
+                  "name": "All Devices",
+                  "type": "device_pool"
+                }
+            - name: engineering_devices
+              manifest: |-
+                {
+                  "device_membership_criteria": {
+                    "group_id": "${data.firezone_group.engineering.id}",
+                    "mode": "actor_group"
+                  },
+                  "name": "Engineering Devices",
+                  "type": "device_pool"
+                }
+            - name: build_machines
+              manifest: |-
+                {
+                  "device_membership_criteria": {
+                    "device_ids": [
+                      "${data.firezone_client.build_machine.id}"
+                    ],
+                    "mode": "listed"
+                  },
+                  "name": "Build Machines",
+                  "type": "device_pool"
+                }
+        argumentDocs:
+            address: (String) Resource address (CIDR, IP, or DNS name, depending on type).
+            address_description: (String) Human-readable description of the address.
+            device_ids: (Set of String) Client UUIDs for listed mode. Omit or use an empty set for no members. Must be omitted for other modes.
+            device_membership_criteria: '(Attributes) Membership criteria for a device_pool. Omit to create an empty listed pool whose members are managed by firezone_pool_member; later updates leave criteria unchanged. When configured, this attribute owns the entire membership rule: do not also use firezone_pool_member for the same pool. Changing a dynamic rule drops active connections through the pool. (see below for nested schema)'
+            filters: (Block List) Traffic filters restricting the protocols and ports this Resource exposes. (see below for nested schema)
+            group_id: (String) Group UUID, required only for actor_group mode.
+            id: (String) Resource ID.
+            ip_stack: (String) IP family constraint. One of ipv4_only, ipv6_only, dual. Applies only to dns Resources, where it defaults to dual; must be omitted for every other type.
+            mode: (String) One of listed, own_devices, all_devices, actor_group. own_devices selects the requesting Actor's Clients; all_devices selects every Client in the Account.
+            name: (String) Resource name.
+            ports: (List of String) Port numbers or ranges (e.g. "80" or "8000 - 9000"). Not applicable to icmp.
+            protocol: (String) Transport protocol. One of tcp, udp, icmp.
+            site_id: (String) ID of the Site this Resource belongs to. Required for every type except device_pool, which is not attached to a Site and must omit it.
+            type: (String) Resource type. One of cidr, ip, dns, device_pool. Internet Resources are API-read-only.
+        importStatements: []
+    firezone_site:
+        subCategory: ""
+        description: A Site - a logical grouping of Gateways and the Resources they expose.
+        name: firezone_site
+        title: firezone_site Resource - terraform-provider-firezone
+        examples:
+            - name: main
+              manifest: |-
+                {
+                  "name": "primary-dc"
+                }
+        argumentDocs:
+            id: (String) Site ID.
+            name: (String) Site name.
         importStatements: []
