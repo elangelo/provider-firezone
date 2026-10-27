@@ -1,42 +1,260 @@
-# Provider Firezone
+# provider-firezone
 
-`provider-firezone` is a [Crossplane](https://crossplane.io/) provider
-firezone that is built using [Upjet](https://github.com/crossplane/upjet) code
-generation tools and exposes XRM-conformant managed resources for the Firezone
-API.
+A [Crossplane](https://crossplane.io/) provider for [Firezone](https://www.firezone.dev):
+manage Firezone sites, gateways, resources, policies, groups and actors as
+Kubernetes objects.
 
-## Getting Started
+It is generated with [Upjet](https://github.com/crossplane/upjet) from Firezone's
+official [Terraform provider](https://github.com/firezone/terraform-provider-firezone)
+(v0.3.0), which runs inside the provider process: there is no Terraform CLI at
+runtime. It talks to the [Firezone REST API](https://www.firezone.dev/kb/automate/rest-api).
 
-This firezone serves as a starting point for generating a new [Crossplane Provider](https://docs.crossplane.io/latest/packages/providers/) using the [`upjet`](https://github.com/crossplane/upjet) tooling. Please follow the guide linked below to generate a new Provider:
+> **Status: prototype.** Site, Group, Resource and Policy have been tested end to
+> end (create, update, drift correction, delete); the other kinds are generated
+> but untested. No package is published yet. See [PROTOTYPE.md](PROTOTYPE.md).
 
-https://github.com/crossplane/upjet/blob/main/docs/generating-a-provider.md
+## Managed resources
 
-## Developing
+Each kind exists cluster-scoped (`<group>.firezone.crossplane.io`) and namespaced
+(`<group>.firezone.m.crossplane.io`), all at `v1alpha1`.
 
-Run code-generation pipeline:
-```console
-go run cmd/generator/main.go "$PWD"
-```
+| Group | Kind | Firezone object | Tested |
+| --- | --- | --- | --- |
+| `network` | `Site` | Site | yes |
+| `network` | `Gateway` | Gateway, with its token | no |
+| `network` | `Resource` | DNS, IP, CIDR or device pool resource | yes |
+| `network` | `PoolMember` | Device in a device pool | no |
+| `access` | `Policy` | Policy granting a group access to a resource | yes |
+| `identity` | `Group` | Group | yes |
+| `identity` | `Actor` | User, service account or API client | no |
+| `identity` | `GroupMembership` | Actor in a group | no |
 
-Run against a Kubernetes cluster:
+`kubectl explain` documents every field; the descriptions come from the
+Terraform provider's docs. Example manifests per kind are in
+[`examples-generated/`](examples-generated). They are converted from the
+Terraform provider's examples, so a few still carry Terraform-only constructs
+(the Gateway example uses `for_each`) and need editing before use.
 
-```console
-make run
-```
+## Install
 
-Build, push, and install:
-
-```console
-make all
-```
-
-Build binary:
+No package is published yet. Build it and push it to a registry you can pull
+from (Crossplane CLI and Docker required):
 
 ```console
 make build
+make publish VERSION=v0.1.0 XPKG_REG_ORGS=ghcr.io/<your-org>
 ```
 
-## Report a Bug
+`make build` writes the packages to `_output/xpkg/<platform>/`. These targets
+come from the Upjet provider template and have not been run for this repository
+yet. Then install it:
 
-For filing bugs, suggesting improvements, or requesting new features, please
-open an [issue](https://github.com/elangelo/provider-firezone/issues).
+```yaml
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-firezone
+spec:
+  package: ghcr.io/<your-org>/provider-firezone:v0.1.0
+```
+
+Requires Crossplane v2.
+
+## Create a Firezone API client
+
+The provider needs a token for a Firezone **API client**, not a service account:
+
+1. In the Firezone admin portal, open **Settings > API Clients**.
+2. Create an API client, then create a token for it and copy it.
+
+A token can change everything in the account. Give it an expiry, and use an
+API client that only the provider uses: Firezone's change log names the API
+client as the actor, so a shared one makes it impossible to tell the provider's
+changes, including its drift corrections, from anyone else's.
+
+## Credentials secret
+
+The secret holds JSON with the token and, optionally, the API endpoint:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: firezone-creds
+  namespace: crossplane-system
+type: Opaque
+stringData:
+  credentials: |
+    {
+      "token": "<api-client-token>"
+    }
+```
+
+| Key | Required | Default |
+| --- | --- | --- |
+| `token` | yes | |
+| `endpoint` | no | `https://rest-api.firezone.dev` |
+
+## ProviderConfig
+
+Namespaced resources use a `ClusterProviderConfig` named `default` unless their
+`spec.providerConfigRef` says otherwise:
+
+```yaml
+apiVersion: firezone.m.crossplane.io/v1beta1
+kind: ClusterProviderConfig
+metadata:
+  name: default
+spec:
+  credentials:
+    source: Secret
+    secretRef:
+      name: firezone-creds
+      namespace: crossplane-system
+      key: credentials
+```
+
+A namespaced `ProviderConfig` (`firezone.m.crossplane.io`) also works; its
+secret must then live in the same namespace as the resources that use it. The
+schema still asks for `secretRef.namespace`, but the provider uses the
+resource's namespace.
+Cluster-scoped resources use a `ProviderConfig` from `firezone.crossplane.io`
+with the same `spec`. Examples: [`examples/`](examples).
+
+## Usage
+
+Give a group access to an internal DNS name through a site. Objects refer to
+each other by Kubernetes name (`siteIdRef`, `groupIdRef`, `resourceIdRef`); the
+provider fills in the Firezone IDs:
+
+```yaml
+apiVersion: network.firezone.m.crossplane.io/v1alpha1
+kind: Site
+metadata:
+  name: main
+  namespace: firezone
+spec:
+  forProvider:
+    name: main
+---
+apiVersion: identity.firezone.m.crossplane.io/v1alpha1
+kind: Group
+metadata:
+  name: engineering
+  namespace: firezone
+spec:
+  forProvider:
+    name: Engineering
+---
+apiVersion: network.firezone.m.crossplane.io/v1alpha1
+kind: Resource
+metadata:
+  name: app
+  namespace: firezone
+spec:
+  forProvider:
+    name: app.example.com
+    type: dns
+    address: app.example.com
+    siteIdRef:
+      name: main
+---
+apiVersion: access.firezone.m.crossplane.io/v1alpha1
+kind: Policy
+metadata:
+  name: engineering-app
+  namespace: firezone
+spec:
+  forProvider:
+    description: Engineering reaches the internal app
+    groupIdRef:
+      name: engineering
+    resourceIdRef:
+      name: app
+```
+
+Each object's `crossplane.io/external-name` annotation holds its Firezone ID
+once created.
+
+### Import existing objects
+
+Set the external name to the object's Firezone ID (the last part of its URL in
+the admin portal). Start read-only, so nothing in Firezone changes until you
+have checked what the provider sees:
+
+```yaml
+apiVersion: network.firezone.m.crossplane.io/v1alpha1
+kind: Resource
+metadata:
+  name: existing
+  namespace: firezone
+  annotations:
+    crossplane.io/external-name: <resource-id>
+spec:
+  managementPolicies: ["Observe"]
+  forProvider: {}
+```
+
+### Gateway tokens (untested)
+
+A `Gateway` creates the gateway and its token in one call; Firezone returns the
+token only then. It is written to the secret named in
+`spec.writeConnectionSecretToRef`, for whatever deploys the gateway host to
+read. Changing `tokenRotationTrigger` rotates it.
+
+### Behaviour
+
+- Drift is checked every `--poll` interval (default 10 minutes); the provider
+  puts changes made outside Kubernetes back.
+- Firezone rate-limits per account (a burst of about 20 requests, then one per
+  second); the provider retries rate-limited requests up to 10 times.
+- A reference is resolved once. If a referenced object is recreated with a new
+  ID, clear the stored ID (`siteId`, `groupId`, `resourceId`) on the objects
+  pointing at it.
+
+## Development
+
+Code generation and builds need Go 1.27, `unzip`, `jq` and `goimports`. Without
+them on the host, run them in the `golang:1.27.3` image with the repository
+mounted.
+
+```console
+git submodule update --init build   # the shared Crossplane build scripts
+make generate                       # schema, CRDs, types and controllers
+go build ./...
+```
+
+`make generate` downloads Terraform 1.5.7 and the Firezone provider to dump its
+schema, then regenerates everything under `apis/`, `internal/controller/`,
+`package/crds/` and `examples-generated/`. Never edit `zz_*` files by hand;
+resource settings live in [`config/`](config).
+
+### Run against a cluster
+
+Install the CRDs and run the provider out of cluster against the current
+kubeconfig context:
+
+```console
+kubectl apply --server-side -f package/crds/
+make run
+```
+
+[`examples/namespaced/live-check/`](examples/namespaced/live-check) holds the
+manifests used to test against a throwaway Firezone account.
+
+### The vendored Terraform provider
+
+The Terraform provider keeps its constructor in an `internal/` package, which no
+other Go module can import. [`third_party/terraform-provider-firezone`](third_party/terraform-provider-firezone)
+is a copy of the released provider plus `fzprovider/`, which exports it; `go.mod`
+points at it with a `replace`. To upgrade:
+
+1. Replace the copy with the new release, keeping `fzprovider/`.
+2. Set `TERRAFORM_PROVIDER_VERSION` in the `Makefile` and
+   `TerraformProviderVersion` in [`config/provider.go`](config/provider.go).
+3. Run `make generate` and check the CRD diff; the Terraform provider is below
+   1.0 and has made breaking changes.
+
+## Report a bug
+
+Open an [issue](https://github.com/elangelo/provider-firezone/issues).

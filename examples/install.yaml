@@ -3,4 +3,4 @@ kind: Provider
 metadata:
   name: provider-firezone
 spec:
-  package: xpkg.crossplane.io/elangelo/provider-firezone:v0.1.0
+  package: ghcr.io/elangelo/provider-firezone:v0.1.0
