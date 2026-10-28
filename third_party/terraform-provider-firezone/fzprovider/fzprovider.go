@@ -1,5 +1,7 @@
-// Package fzprovider exports the Firezone Terraform provider constructor, which
-// upstream keeps in internal/provider, so that upjet can serve it in-process.
+// Package fzprovider exports the Firezone provider for programs that serve it
+// in-process instead of running the provider binary, such as Crossplane
+// providers generated with upjet. The implementation stays in
+// internal/provider.
 package fzprovider
 
 import (
@@ -8,7 +10,8 @@ import (
 	internal "github.com/firezone/terraform-provider-firezone/internal/provider"
 )
 
-// New returns the Firezone Terraform provider at the given version.
-func New(version string) provider.Provider {
-	return internal.New(version)()
+// New returns a factory for the Firezone provider at the given version, the
+// same one main serves.
+func New(version string) func() provider.Provider {
+	return internal.New(version)
 }

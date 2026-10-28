@@ -37,17 +37,7 @@ Terraform provider's examples, so a few still carry Terraform-only constructs
 
 ## Install
 
-No package is published yet. Build it and push it to a registry you can pull
-from (Crossplane CLI and Docker required):
-
-```console
-make build
-make publish VERSION=v0.1.0 XPKG_REG_ORGS=ghcr.io/<your-org>
-```
-
-`make build` writes the packages to `_output/xpkg/<platform>/`. These targets
-come from the Upjet provider template and have not been run for this repository
-yet. Then install it:
+The package is published to `ghcr.io/elangelo/provider-firezone`:
 
 ```yaml
 apiVersion: pkg.crossplane.io/v1
@@ -55,10 +45,23 @@ kind: Provider
 metadata:
   name: provider-firezone
 spec:
-  package: ghcr.io/<your-org>/provider-firezone:v0.1.0
+  package: ghcr.io/elangelo/provider-firezone:v0.1.0
 ```
 
 Requires Crossplane v2.
+
+### Versions
+
+Each release embeds one release of the Firezone
+[Terraform provider](https://github.com/firezone/terraform-provider-firezone),
+which defines the managed resources and their fields:
+
+| provider-firezone | Terraform provider |
+|---|---|
+| v0.1.0 | v0.3.0 |
+
+A release that moves to a new Terraform provider release bumps the minor
+version, since the CRDs can change with it.
 
 ## Create a Firezone API client
 
@@ -195,12 +198,16 @@ spec:
   forProvider: {}
 ```
 
-### Gateway tokens (untested)
+### Gateway tokens
 
 A `Gateway` creates the gateway and its token in one call; Firezone returns the
-token only then. It is written to the secret named in
-`spec.writeConnectionSecretToRef`, for whatever deploys the gateway host to
-read. Changing `tokenRotationTrigger` rotates it.
+token only then. It is written under the key `attribute.token` to the secret
+named in `spec.writeConnectionSecretToRef`, for whatever deploys the gateway
+host to read. Changing `tokenRotationTrigger` rotates it; a running gateway
+keeps the old token until it restarts with the new one.
+
+An imported gateway has no token in that secret, since Firezone never returns
+it again.
 
 ### Behaviour
 
@@ -251,7 +258,8 @@ points at it with a `replace`. To upgrade:
 
 1. Replace the copy with the new release, keeping `fzprovider/`.
 2. Set `TERRAFORM_PROVIDER_VERSION` in the `Makefile` and
-   `TerraformProviderVersion` in [`config/provider.go`](config/provider.go).
+   `TerraformProviderVersion` in [`config/provider.go`](config/provider.go),
+   and add the release to the table under [Versions](#versions).
 3. Run `make generate` and check the CRD diff; the Terraform provider is below
    1.0 and has made breaking changes.
 

@@ -32,7 +32,7 @@ func GetProvider() *ujconfig.Provider {
 		ujconfig.WithRootGroup("firezone.crossplane.io"),
 		ujconfig.WithIncludeList(nil),
 		ujconfig.WithTerraformPluginFrameworkIncludeList(ExternalNameConfigured()),
-		ujconfig.WithTerraformPluginFrameworkProvider(fzprovider.New(TerraformProviderVersion)),
+		ujconfig.WithTerraformPluginFrameworkProvider(fzprovider.New(TerraformProviderVersion)()),
 		ujconfig.WithFeaturesPackage("internal/features"),
 		ujconfig.WithDefaultResourceOptions(
 			ExternalNameConfigurations(),
@@ -55,7 +55,7 @@ func GetProviderNamespaced() *ujconfig.Provider {
 		ujconfig.WithRootGroup("firezone.m.crossplane.io"),
 		ujconfig.WithIncludeList(nil),
 		ujconfig.WithTerraformPluginFrameworkIncludeList(ExternalNameConfigured()),
-		ujconfig.WithTerraformPluginFrameworkProvider(fzprovider.New(TerraformProviderVersion)),
+		ujconfig.WithTerraformPluginFrameworkProvider(fzprovider.New(TerraformProviderVersion)()),
 		ujconfig.WithFeaturesPackage("internal/features"),
 		ujconfig.WithDefaultResourceOptions(
 			ExternalNameConfigurations(),

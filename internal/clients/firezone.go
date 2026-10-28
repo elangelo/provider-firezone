@@ -79,7 +79,7 @@ func TerraformSetupBuilder(version, providerSource, providerVersion string) terr
 		}
 		// The provider keeps its API client after Configure, so every setup
 		// gets its own instance.
-		ps.FrameworkProvider = fzprovider.New(providerVersion)
+		ps.FrameworkProvider = fzprovider.New(providerVersion)()
 		return ps, nil
 	}
 }
