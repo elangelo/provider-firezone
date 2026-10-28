@@ -9,9 +9,11 @@ official [Terraform provider](https://github.com/firezone/terraform-provider-fir
 (v0.3.0), which runs inside the provider process: there is no Terraform CLI at
 runtime. It talks to the [Firezone REST API](https://www.firezone.dev/kb/automate/rest-api).
 
-> **Status: prototype.** Site, Group, Resource and Policy have been tested end to
-> end (create, update, drift correction, delete); the other kinds are generated
-> but untested. No package is published yet. See [PROTOTYPE.md](PROTOTYPE.md).
+Developed and provided by [ONTOFORCE](https://www.ontoforce.com); see [NOTICE](NOTICE).
+
+> **Status: prototype.** Site, Gateway, Group, Resource and Policy have been
+> tested end to end; the other kinds are generated but untested. See
+> [PROTOTYPE.md](PROTOTYPE.md).
 
 ## Managed resources
 
