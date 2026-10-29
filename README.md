@@ -47,7 +47,7 @@ kind: Provider
 metadata:
   name: provider-firezone
 spec:
-  package: ghcr.io/elangelo/provider-firezone:v0.1.0
+  package: ghcr.io/elangelo/provider-firezone:v0.1.1
 ```
 
 Requires Crossplane v2.
@@ -60,7 +60,7 @@ which defines the managed resources and their fields:
 
 | provider-firezone | Terraform provider |
 |---|---|
-| v0.1.0 | v0.3.0 |
+| v0.1.0, v0.1.1 | v0.3.0 |
 
 A release that moves to a new Terraform provider release bumps the minor
 version, since the CRDs can change with it.
