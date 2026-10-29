@@ -229,6 +229,7 @@ mounted.
 
 ```console
 git submodule update --init build   # the shared Crossplane build scripts
+make vendor                         # Go modules, including the Terraform provider
 make generate                       # schema, CRDs, types and controllers
 go build ./...
 ```
@@ -251,24 +252,23 @@ make run
 [`examples/namespaced/live-check/`](examples/namespaced/live-check) holds the
 manifests used to test against a throwaway Firezone account.
 
-### The Terraform provider fork
+### The patched Terraform provider
 
 The Terraform provider keeps its constructor in an `internal/` package, which no
 other Go module can import. `go.mod` therefore replaces it with
-[elangelo/terraform-provider-firezone](https://github.com/elangelo/terraform-provider-firezone):
-the release plus one commit adding `fzprovider/`, which exports it. Exporting it
-upstream is proposed in
+`.work/terraform-provider-firezone`, which `make vendor` prepares: the released
+module plus [`hack/fzprovider.go.txt`](hack/fzprovider.go.txt) as
+`fzprovider/fzprovider.go`, which exports it. Until that folder exists, Go
+reports it missing; run `make vendor` after a fresh clone and after an upgrade.
+Exporting it upstream is proposed in
 [firezone/terraform-provider-firezone#21](https://github.com/firezone/terraform-provider-firezone/issues/21);
-once released, the `replace` goes. To upgrade:
+once released, the `replace`, the make target and the file go. To upgrade:
 
-1. Rebase the `fzprovider/` commit on the new release tag in the fork, push it
-   to a new branch, and point the `replace` at it:
-   `go mod edit -replace=github.com/firezone/terraform-provider-firezone=github.com/elangelo/terraform-provider-firezone@<commit>`,
-   then `go mod tidy`. Keep the old branches: earlier releases build from them.
+1. Set the new release in the `require` in `go.mod`.
 2. Set `TERRAFORM_PROVIDER_VERSION` in the `Makefile` and
    `TerraformProviderVersion` in [`config/provider.go`](config/provider.go),
    and add the release to the table under [Versions](#versions).
-3. Run `make generate` and check the CRD diff; the Terraform provider is below
+3. Run `make vendor generate` and check the CRD diff; the Terraform provider is below
    1.0 and has made breaking changes.
 
 ## Report a bug

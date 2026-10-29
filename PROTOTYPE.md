@@ -26,11 +26,12 @@ Gateway, Actor, GroupMembership and PoolMember are generated but not tested yet.
 
 ## Deviations from the upjet template
 
-- `go.mod` replaces the Terraform provider with
-  `github.com/elangelo/terraform-provider-firezone`: v0.3.0 plus one commit adding
-  `fzprovider/`, which exports `internal/provider.New`. Upstream keeps the
-  constructor internal, so no other module can import it; once
-  firezone/terraform-provider-firezone#21 is released, drop the `replace`.
+- `go.mod` replaces the Terraform provider with `.work/terraform-provider-firezone`,
+  which `make vendor` builds from the released module plus
+  `hack/fzprovider.go.txt` as `fzprovider/`, exporting `internal/provider.New`.
+  Upstream keeps the constructor internal, so no other module can import it;
+  once firezone/terraform-provider-firezone#21 is released, drop the `replace`,
+  the `fzprovider.module` make target and the file.
 - Credentials (`internal/clients/firezone.go`): JSON with `token` and optional
   `endpoint`. The endpoint defaults to `https://rest-api.firezone.dev`, because
   the Terraform provider has no default. 429s are retried up to 10 times
@@ -50,9 +51,9 @@ Gateway, Actor, GroupMembership and PoolMember are generated but not tested yet.
 - Importing existing objects: start with `managementPolicies: ["Observe"]`
   and the Firezone ID as `crossplane.io/external-name`.
 - The Terraform provider is below 1.0 and v0.3.0 already broke `firezone_policy`;
-  each upgrade means rebasing the fork's commit, moving the `replace`, bumping
-  `TERRAFORM_PROVIDER_VERSION` and `config.TerraformProviderVersion`, and
-  `make generate`.
+  each upgrade means bumping the `require` in `go.mod`,
+  `TERRAFORM_PROVIDER_VERSION` and `config.TerraformProviderVersion`, then
+  `make vendor generate`.
 
 ## Running it locally
 

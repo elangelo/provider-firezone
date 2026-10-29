@@ -102,6 +102,33 @@ xpkg.build.provider-firezone: do.build.images
 build.init: $(UP) $(CROSSPLANE_CLI) check-terraform-version
 
 # ====================================================================================
+# Firezone Terraform provider module
+
+# The Terraform provider keeps its constructor in an internal package, which no
+# other module can import. go.mod replaces the provider with this folder: the
+# released module plus hack/fzprovider.go.txt as fzprovider/fzprovider.go,
+# which exports it.
+FZ_PROVIDER_MODULE := $(WORK_DIR)/terraform-provider-firezone
+FZ_PROVIDER_STAMP := $(FZ_PROVIDER_MODULE)/.version-$(TERRAFORM_PROVIDER_VERSION)
+
+$(FZ_PROVIDER_STAMP): hack/fzprovider.go.txt
+	@$(INFO) preparing terraform-provider-firezone v$(TERRAFORM_PROVIDER_VERSION)
+	@dir=$$(cd "$$(mktemp -d)" && GOFLAGS= $(GO) mod download -json github.com/firezone/terraform-provider-firezone@v$(TERRAFORM_PROVIDER_VERSION) | sed -n 's/^\t"Dir": "\(.*\)",$$/\1/p') && \
+		[ -n "$$dir" ] || { echo "cannot download terraform-provider-firezone v$(TERRAFORM_PROVIDER_VERSION)"; exit 1; }; \
+		rm -rf "$(FZ_PROVIDER_MODULE)" && mkdir -p "$(FZ_PROVIDER_MODULE)" && \
+		cp -R "$$dir/." "$(FZ_PROVIDER_MODULE)" && chmod -R u+w "$(FZ_PROVIDER_MODULE)" && \
+		mkdir -p "$(FZ_PROVIDER_MODULE)/fzprovider" && \
+		cp hack/fzprovider.go.txt "$(FZ_PROVIDER_MODULE)/fzprovider/fzprovider.go" && \
+		touch "$@"
+	@$(OK) preparing terraform-provider-firezone v$(TERRAFORM_PROVIDER_VERSION)
+
+fzprovider.module: $(FZ_PROVIDER_STAMP)
+
+go.modules.download go.modules.check go.build go.test.unit go.lint go.generate: fzprovider.module
+
+.PHONY: fzprovider.module
+
+# ====================================================================================
 # Setup Terraform for fetching provider schema
 TERRAFORM := $(TOOLS_HOST_DIR)/terraform-$(TERRAFORM_VERSION)
 TERRAFORM_WORKDIR := $(WORK_DIR)/terraform
