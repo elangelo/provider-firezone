@@ -251,14 +251,20 @@ make run
 [`examples/namespaced/live-check/`](examples/namespaced/live-check) holds the
 manifests used to test against a throwaway Firezone account.
 
-### The vendored Terraform provider
+### The Terraform provider fork
 
 The Terraform provider keeps its constructor in an `internal/` package, which no
-other Go module can import. [`third_party/terraform-provider-firezone`](third_party/terraform-provider-firezone)
-is a copy of the released provider plus `fzprovider/`, which exports it; `go.mod`
-points at it with a `replace`. To upgrade:
+other Go module can import. `go.mod` therefore replaces it with
+[elangelo/terraform-provider-firezone](https://github.com/elangelo/terraform-provider-firezone):
+the release plus one commit adding `fzprovider/`, which exports it. Exporting it
+upstream is proposed in
+[firezone/terraform-provider-firezone#21](https://github.com/firezone/terraform-provider-firezone/issues/21);
+once released, the `replace` goes. To upgrade:
 
-1. Replace the copy with the new release, keeping `fzprovider/`.
+1. Rebase the `fzprovider/` commit on the new release tag in the fork, push it
+   to a new branch, and point the `replace` at it:
+   `go mod edit -replace=github.com/firezone/terraform-provider-firezone=github.com/elangelo/terraform-provider-firezone@<commit>`,
+   then `go mod tidy`. Keep the old branches: earlier releases build from them.
 2. Set `TERRAFORM_PROVIDER_VERSION` in the `Makefile` and
    `TerraformProviderVersion` in [`config/provider.go`](config/provider.go),
    and add the release to the table under [Versions](#versions).

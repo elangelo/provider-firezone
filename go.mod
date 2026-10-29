@@ -163,6 +163,7 @@ require (
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
 
-// The Firezone provider keeps its constructor in an internal package; this copy
-// adds fzprovider, which exports it.
-replace github.com/firezone/terraform-provider-firezone => ./third_party/terraform-provider-firezone
+// The Firezone provider keeps its constructor in an internal package. This fork
+// is the release in the require above plus fzprovider, which exports it
+// (firezone/terraform-provider-firezone#21).
+replace github.com/firezone/terraform-provider-firezone => github.com/elangelo/terraform-provider-firezone v0.3.1-0.20261028083315-71d3ed307473

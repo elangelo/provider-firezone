@@ -5,7 +5,6 @@ This product was developed at, and its source code is provided by, ONTOFORCE.
 
 It is built from the Crossplane upjet provider template
 (https://github.com/crossplane/upjet-provider-template), Copyright The
-Crossplane Authors, and includes in third_party/terraform-provider-firezone a
-copy of the Firezone Terraform provider
+Crossplane Authors, and is linked with the Firezone Terraform provider
 (https://github.com/firezone/terraform-provider-firezone). Both are licensed
 under the Apache License, Version 2.0.

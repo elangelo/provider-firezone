@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	// TerraformProviderVersion is the version of the vendored Firezone Terraform
-	// provider in third_party; keep it in step with TERRAFORM_PROVIDER_VERSION.
+	// TerraformProviderVersion is the version of the Firezone Terraform provider
+	// that go.mod resolves to; keep it in step with TERRAFORM_PROVIDER_VERSION.
 	TerraformProviderVersion = "0.3.0"
 
 	resourcePrefix = "firezone"
