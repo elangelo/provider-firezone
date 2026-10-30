@@ -3,7 +3,7 @@
 A Crossplane provider for [Firezone](https://www.firezone.dev), generated with
 [upjet](https://github.com/crossplane/upjet) from Firezone's official
 [Terraform provider](https://github.com/firezone/terraform-provider-firezone)
-(v0.3.0, Plugin Framework). The Terraform provider runs in-process; there is no
+(v0.4.0, Plugin Framework). The Terraform provider runs in-process; there is no
 Terraform CLI at runtime.
 
 ## What works (tested 2026-10-27, kind + a throwaway Firezone account)
@@ -26,12 +26,8 @@ Gateway, Actor, GroupMembership and PoolMember are generated but not tested yet.
 
 ## Deviations from the upjet template
 
-- `go.mod` replaces the Terraform provider with `.work/terraform-provider-firezone`,
-  which `make vendor` builds from the released module plus
-  `hack/fzprovider.go.txt` as `fzprovider/`, exporting `internal/provider.New`.
-  Upstream keeps the constructor internal, so no other module can import it;
-  once firezone/terraform-provider-firezone#21 is released, drop the `replace`,
-  the `fzprovider.module` make target and the file.
+- The Terraform provider is imported from its public `pkg/provider` package
+  (since v0.4.0) and served in-process.
 - Credentials (`internal/clients/firezone.go`): JSON with `token` and optional
   `endpoint`. The endpoint defaults to `https://rest-api.firezone.dev`, because
   the Terraform provider has no default. 429s are retried up to 10 times
@@ -50,10 +46,10 @@ Gateway, Actor, GroupMembership and PoolMember are generated but not tested yet.
 - Untested kinds above; no uptest end-to-end tests.
 - Importing existing objects: start with `managementPolicies: ["Observe"]`
   and the Firezone ID as `crossplane.io/external-name`.
-- The Terraform provider is below 1.0 and v0.3.0 already broke `firezone_policy`;
-  each upgrade means bumping the `require` in `go.mod`,
+- The Terraform provider is below 1.0 and both v0.3.0 and v0.4.0 changed
+  `firezone_policy`; each upgrade means bumping the `require` in `go.mod`,
   `TERRAFORM_PROVIDER_VERSION` and `config.TerraformProviderVersion`, then
-  `make vendor generate`.
+  `make generate`.
 
 ## Running it locally
 
@@ -61,5 +57,5 @@ Generation and builds run in the `golang:1.27.3` container (no Go on the host):
 `make generate` needs `unzip`, `jq` and `goimports`. To run against a kind
 cluster, install `package/crds`, build `./cmd/provider`, and start it with
 `TERRAFORM_VERSION=1.5.7 TERRAFORM_PROVIDER_SOURCE=firezone/firezone
-TERRAFORM_PROVIDER_VERSION=0.3.0 ./provider-firezone --debug --poll=1m`.
+TERRAFORM_PROVIDER_VERSION=0.4.0 ./provider-firezone --debug --poll=1m`.
 `examples/namespaced/live-check/` holds the manifests used for the checks above.

@@ -6,7 +6,7 @@ Kubernetes objects.
 
 It is generated with [Upjet](https://github.com/crossplane/upjet) from Firezone's
 official [Terraform provider](https://github.com/firezone/terraform-provider-firezone)
-(v0.3.0), which runs inside the provider process: there is no Terraform CLI at
+(v0.4.0), which runs inside the provider process: there is no Terraform CLI at
 runtime. It talks to the [Firezone REST API](https://www.firezone.dev/kb/automate/rest-api).
 
 Developed and provided by [ONTOFORCE](https://www.ontoforce.com); see [NOTICE](NOTICE).
@@ -229,7 +229,7 @@ mounted.
 
 ```console
 git submodule update --init build   # the shared Crossplane build scripts
-make vendor                         # Go modules, including the Terraform provider
+make vendor                         # Go modules
 make generate                       # schema, CRDs, types and controllers
 go build ./...
 ```
@@ -252,23 +252,16 @@ make run
 [`examples/namespaced/live-check/`](examples/namespaced/live-check) holds the
 manifests used to test against a throwaway Firezone account.
 
-### The patched Terraform provider
+### Upgrading the Terraform provider
 
-The Terraform provider keeps its constructor in an `internal/` package, which no
-other Go module can import. `go.mod` therefore replaces it with
-`.work/terraform-provider-firezone`, which `make vendor` prepares: the released
-module plus [`hack/fzprovider.go.txt`](hack/fzprovider.go.txt) as
-`fzprovider/fzprovider.go`, which exports it. Until that folder exists, Go
-reports it missing; run `make vendor` after a fresh clone and after an upgrade.
-Exporting it upstream is proposed in
-[firezone/terraform-provider-firezone#21](https://github.com/firezone/terraform-provider-firezone/issues/21);
-once released, the `replace`, the make target and the file go. To upgrade:
+The provider is imported from `pkg/provider` in the Terraform provider's Go
+module and served in-process. To upgrade:
 
 1. Set the new release in the `require` in `go.mod`.
 2. Set `TERRAFORM_PROVIDER_VERSION` in the `Makefile` and
    `TerraformProviderVersion` in [`config/provider.go`](config/provider.go),
    and add the release to the table under [Versions](#versions).
-3. Run `make vendor generate` and check the CRD diff; the Terraform provider is below
+3. Run `make generate` and check the CRD diff; the Terraform provider is below
    1.0 and has made breaking changes.
 
 ## Report a bug

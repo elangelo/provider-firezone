@@ -10,7 +10,7 @@ import (
 
 	ujconfig "github.com/crossplane/upjet/v2/pkg/config"
 
-	"github.com/firezone/terraform-provider-firezone/fzprovider"
+	fzprovider "github.com/firezone/terraform-provider-firezone/pkg/provider"
 
 	"github.com/elangelo/provider-firezone/config/firezone"
 )
@@ -18,7 +18,7 @@ import (
 const (
 	// TerraformProviderVersion is the version of the Firezone Terraform provider
 	// that go.mod resolves to; keep it in step with TERRAFORM_PROVIDER_VERSION.
-	TerraformProviderVersion = "0.3.0"
+	TerraformProviderVersion = "0.4.0"
 
 	resourcePrefix = "firezone"
 	modulePath     = "github.com/elangelo/provider-firezone"

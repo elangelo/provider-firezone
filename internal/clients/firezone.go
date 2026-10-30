@@ -14,7 +14,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/crossplane/upjet/v2/pkg/terraform"
-	"github.com/firezone/terraform-provider-firezone/fzprovider"
+	fzprovider "github.com/firezone/terraform-provider-firezone/pkg/provider"
 
 	clusterv1beta1 "github.com/elangelo/provider-firezone/apis/cluster/v1beta1"
 	namespacedv1beta1 "github.com/elangelo/provider-firezone/apis/namespaced/v1beta1"
