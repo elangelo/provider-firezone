@@ -191,7 +191,7 @@ spec:
                     type: object
                   posture:
                     description: |-
-                      (Block List) Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. The block is the root group of an and/or expression; nest group blocks for deeper logic. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
+                      (Dynamic) Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
                       Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
 
                       The value is an expression built from HCL objects. Each object is exactly one of:
@@ -448,7 +448,7 @@ spec:
                     type: object
                   posture:
                     description: |-
-                      (Block List) Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. The block is the root group of an and/or expression; nest group blocks for deeper logic. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
+                      (Dynamic) Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
                       Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
 
                       The value is an expression built from HCL objects. Each object is exactly one of:
@@ -678,7 +678,7 @@ spec:
                     type: string
                   posture:
                     description: |-
-                      (Block List) Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. The block is the root group of an and/or expression; nest group blocks for deeper logic. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
+                      (Dynamic) Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
                       Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
 
                       The value is an expression built from HCL objects. Each object is exactly one of:

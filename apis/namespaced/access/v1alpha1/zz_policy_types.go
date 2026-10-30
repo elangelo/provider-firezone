@@ -94,7 +94,7 @@ type PolicyInitParameters struct {
 	// +kubebuilder:validation:Optional
 	GroupIDSelector *v2.NamespacedSelector `json:"groupIdSelector,omitempty" tf:"-"`
 
-	// (Block List) Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. The block is the root group of an and/or expression; nest group blocks for deeper logic. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
+	// (Dynamic) Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
 	// Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
 	//
 	// The value is an expression built from HCL objects. Each object is exactly one of:
@@ -164,7 +164,7 @@ type PolicyObservation struct {
 	// (String) Policy ID.
 	ID *string `json:"id,omitempty" tf:"id,omitempty"`
 
-	// (Block List) Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. The block is the root group of an and/or expression; nest group blocks for deeper logic. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
+	// (Dynamic) Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
 	// Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
 	//
 	// The value is an expression built from HCL objects. Each object is exactly one of:
@@ -236,7 +236,7 @@ type PolicyParameters struct {
 	// +kubebuilder:validation:Optional
 	GroupIDSelector *v2.NamespacedSelector `json:"groupIdSelector,omitempty" tf:"-"`
 
-	// (Block List) Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. The block is the root group of an and/or expression; nest group blocks for deeper logic. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
+	// (Dynamic) Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
 	// Device posture requirements: checks the connecting device must pass, in addition to every condition, before this Policy grants access. Needs the account's device_posture entitlement. Changing it revokes the Policy's active authorizations, so affected connections reauthorize.
 	//
 	// The value is an expression built from HCL objects. Each object is exactly one of:
