@@ -1,12 +1,10 @@
 # OWNERS
 
-This page lists all maintainers for **this** repository. Each repository in the [Crossplane Contrib
-organization](https://github.com/crossplane-contrib/) will list their repository maintainers in their own
-`OWNERS.md` file.
-
+This page lists the maintainers of this repository. Maintainers review and merge
+pull requests and cut releases.
 
 ## Maintainers
 
-* Full Name <email@example.com> ([githubusername](https://github.com/githubusername))
+* Samuel Verstraete ([elangelo](https://github.com/elangelo)), ONTOFORCE
 
 See [CODEOWNERS](./CODEOWNERS) for automatic PR assignment.

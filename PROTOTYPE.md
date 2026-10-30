@@ -22,7 +22,8 @@ Kinds, each cluster-scoped (`*.firezone.crossplane.io`) and namespaced
 - `access`: Policy
 - `identity`: Group, Actor, GroupMembership
 
-Gateway, Actor, GroupMembership and PoolMember are generated but not tested yet.
+Actor, GroupMembership and PoolMember are generated but not tested yet. Gateway
+is in use since 2026-10-27, its token read from the connection secret.
 
 ## Deviations from the upjet template
 
@@ -41,8 +42,6 @@ Gateway, Actor, GroupMembership and PoolMember are generated but not tested yet.
 
 - A resolved reference is kept: if a referenced object is recreated with a new
   ID, objects pointing at it keep the old ID until the reference is cleared.
-- No CI yet: building and pushing the package (`make build`, `publish-provider-package.yml`)
-  to a registry, and an install example.
 - Untested kinds above; no uptest end-to-end tests.
 - Importing existing objects: start with `managementPolicies: ["Observe"]`
   and the Firezone ID as `crossplane.io/external-name`.

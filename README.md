@@ -23,7 +23,7 @@ Each kind exists cluster-scoped (`<group>.firezone.crossplane.io`) and namespace
 | Group | Kind | Firezone object | Tested |
 | --- | --- | --- | --- |
 | `network` | `Site` | Site | yes |
-| `network` | `Gateway` | Gateway, with its token | no |
+| `network` | `Gateway` | Gateway, with its token | yes |
 | `network` | `Resource` | DNS, IP, CIDR or device pool resource | yes |
 | `network` | `PoolMember` | Device in a device pool | no |
 | `access` | `Policy` | Policy granting a group access to a resource | yes |
