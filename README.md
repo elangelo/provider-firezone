@@ -10,6 +10,8 @@ official [Terraform provider](https://github.com/firezone/terraform-provider-fir
 runtime. It talks to the [Firezone REST API](https://www.firezone.dev/kb/automate/rest-api).
 
 Developed and provided by [ONTOFORCE](https://www.ontoforce.com); see [NOTICE](NOTICE).
+This project is not affiliated with, endorsed by or supported by Firezone, Inc.
+For problems with this provider, open an issue here, not with Firezone.
 
 > **Status: prototype.** Site, Gateway, Group, Resource and Policy have been
 > tested end to end; the other kinds are generated but untested. See

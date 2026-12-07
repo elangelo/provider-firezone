@@ -8,3 +8,7 @@ It is built from the Crossplane upjet provider template
 Crossplane Authors, and is linked with the Firezone Terraform provider
 (https://github.com/firezone/terraform-provider-firezone). Both are licensed
 under the Apache License, Version 2.0.
+
+This project is not affiliated with, endorsed by or supported by Firezone, Inc.
+"Firezone" is a trademark of Firezone, Inc. and is used here only to name the
+product this provider manages.
